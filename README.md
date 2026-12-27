@@ -1,168 +1,85 @@
-# CLI Task Queue with Priority & Rules
+# CLI Task Queue with Priority Rules
 
-A beginner-friendly Go project for learning backend concepts through a small task runner.
+A small Go program that runs a set of tasks in rounds. A task can wait for other tasks, be skipped if another task failed, and run at the same time as other ready tasks using goroutines. I wrote it in May 2026 to learn Go, so it is a learning project and not a library.
 
-This project simulates a task queue where tasks can have priorities, dependencies, skip rules, and concurrent execution using goroutines.
-
----
-
-# What This Project Teaches
-
-- Go project structure
-- Structs and methods
-- `iota` enums
-- Interfaces
-- Priority queue with `container/heap`
-- Maps and slices
-- Error handling
-- Goroutines
-- `sync.WaitGroup`
-- Basic rule engine logic
-
----
-
-# Project Structure
-
-```txt
-CLI-Task-Queue-with-Priority-Rules/
-│
-├── go.mod
-│
-├── cmd/
-│   └── main.go
-│
-└── internal/
-    ├── task/
-    │   └── task.go
-    │
-    ├── queue/
-    │   └── queue.go
-    │
-    └── rules/
-        └── rules.go
+```mermaid
+flowchart TD
+    A["Pending tasks"] --> B{"Evaluate<br/>each task"}
+    B -->|"dependency<br/>not completed"| W["Wait for<br/>next round"]
+    B -->|"skip-if-failed<br/>task failed"| S["Mark skipped"]
+    B -->|"rules satisfied"| R["Run as<br/>goroutine"]
+    R --> J["Wait for all<br/>running tasks"]
+    W --> N{"Any task<br/>still pending?"}
+    S --> N
+    J --> N
+    N -->|"yes"| B
+    N -->|"no"| D["Print results"]
 ```
 
----
+## What it does
 
-# How It Works
+`taskqueue/cmd/main.go` defines four demo tasks and runs them:
 
-Each task has:
+- `salih` has no rules and takes 2 seconds.
+- `ayşe` depends on `salih`.
+- `mehmet` runs and then fails on purpose.
+- `meltem` is skipped if `mehmet` failed.
 
-- ID
-- Name
-- Priority
-- Status
-- DependsOn
-- SkipIfFailed
-- Action
+Each round, `rules.Evaluate` decides for every pending task whether it must wait, be skipped or run. All tasks that are ready start together as goroutines, and the program waits for them before the next round. It stops when no task is pending and prints each task's final status.
 
-Example logic:
+## Run it
 
-- Task B waits until Task A is completed
-- Task D is skipped if Task C fails
-- Independent tasks run concurrently using goroutines
-
----
-
-# Task Statuses
-
-```go
-Pending
-Running
-Completed
-Failed
-Skipped
-```
-
-These statuses are defined using Go's `iota`.
-
----
-
-# Running The Project
+You need Go 1.26 or newer (see `taskqueue/go.mod`). I ran it with Go 1.27.5.
 
 ```bash
-go run cmd/main.go
+cd taskqueue
+go run ./cmd
 ```
 
----
-
-# Example Output
+This is the output from my run. The order of the first two `[RUN]` lines can change, because those tasks start at the same time.
 
 ```txt
 [RUN] mehmet
- Connecting to database...
-
+ Connecting to database... 
 [RUN] salih
- Connecting to database...
-
+ Connecting to database... 
 [FAIL] mehmet - Schema Invalid!
-
 [SKIP] meltem
-
 [RUN] ayşe
- Connecting to database...
+ Connecting to database... 
+
+===== RESULTS =====
+ salih -> COMPLETED
+ ayşe -> COMPLETED
+ mehmet -> FAILED
+ meltem -> SKIPPED
 ```
 
----
+## Code layout
 
-# Current Features
+| Path | Contents |
+| --- | --- |
+| `taskqueue/cmd/main.go` | Demo tasks and the round loop |
+| `taskqueue/internal/task` | `Task`, the `Status` enum (`iota`) and a `TaskState` struct for JSON |
+| `taskqueue/internal/rules` | `Evaluate`: dependency and skip-if-failed rules |
+| `taskqueue/internal/queue` | A priority queue built on `container/heap` |
 
-- Task definition system
-- Priority queue structure
-- Dependency rule evaluation
-- Skip-if-failed logic
-- Concurrent task execution
-- Final task status summary
+## Limitations
 
----
+I checked each of these by running the code.
 
-# Concepts Learned During Development
+- **Priority has no effect yet.** The heap queue in `internal/queue` is written but `main.go` never uses it. Tasks are checked in the order they appear in the slice, and every ready task runs at once.
+- **A failed dependency hangs the program.** If a task depends on a task that failed or was skipped, it never becomes runnable, and the loop in `main.go` never ends.
+- **An unknown dependency ID panics** with a nil pointer error, because `rules.Evaluate` does not check that the ID exists.
+- **No JSON save or load.** `TaskState` is defined but not used, and its `Priority` is a `string` while `Task.Priority` is an `int`.
+- **No tests, and no command line.** The tasks are hard-coded in `main.go`.
 
-## Structs
-Used to model tasks and task states.
+## What I would do next
 
-## `iota`
-Used for enum-like task statuses.
+1. Use the queue in `main.go` so priority decides which ready task starts first.
+2. Mark a task as skipped when one of its dependencies failed or was skipped, and reject unknown IDs before running.
+3. Add tests for `rules.Evaluate`, then JSON save and load, then real CLI commands.
 
-## Heap Interface
-Implemented Go's `heap.Interface` to build a priority queue.
+## Context
 
-## Maps
-Used as a registry for fast task lookup by ID.
-
-## Goroutines
-Used to execute independent tasks concurrently.
-
-## WaitGroup
-Used to wait until all concurrent tasks finish.
-
-## Error Handling
-Go returns errors as values instead of exceptions.
-
----
-
-# Future Improvements
-
-- Save task state to JSON
-- Load task state from JSON
-- Add CLI commands
-- Add unit tests
-- Add better logging
-- Add circular dependency detection
-- Add retry logic for failed tasks
-
----
-
-# Why I Built This
-
-I built this project while learning Go in a project-based way.
-
-The goal was to understand backend engineering concepts like:
-
-- queues
-- task execution
-- concurrency
-- dependency management
-- rule engines
-
-through a simple but realistic project.
+Solo learning project, written on 13 May 2026.
