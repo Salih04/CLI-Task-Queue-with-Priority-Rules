@@ -6,6 +6,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"time"
 
@@ -70,6 +71,11 @@ func main() {
 	registry := map[string]*task.Task{}
 	for _, t := range allTasks {
 		registry[t.ID] = t
+	}
+
+	if err := rules.Validate(allTasks, registry); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
 	}
 
 	for pendingCount(allTasks) > 0 {
