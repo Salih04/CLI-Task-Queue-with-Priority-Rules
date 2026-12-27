@@ -6,7 +6,7 @@ A small Go program that runs a set of tasks in rounds. A task can wait for other
 flowchart TD
     A["Pending tasks"] --> B{"Evaluate<br/>each task"}
     B -->|"dependency<br/>not completed"| W["Wait for<br/>next round"]
-    B -->|"skip-if-failed<br/>task failed"| S["Mark skipped"]
+    B -->|"a needed task<br/>failed or<br/>was skipped"| S["Mark skipped"]
     B -->|"rules satisfied"| R["Run as<br/>goroutine"]
     R --> J["Wait for all<br/>running tasks"]
     W --> N{"Any task<br/>still pending?"}
